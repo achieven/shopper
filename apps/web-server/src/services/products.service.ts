@@ -1,20 +1,30 @@
 import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
-import { Product } from '../entities/product.entity';
+import { ProductModel } from '@shopflow/shared';
 
 @Injectable()
 export class ProductsService {
-  constructor(
-    @InjectRepository(Product)
-    private readonly productRepository: Repository<Product>,
-  ) {}
+  private productModel: ProductModel;
 
-  async findAll(): Promise<Product[]> {
-    return this.productRepository.find();
+  constructor() {
+    this.productModel = new ProductModel();
   }
 
-  async findByIds(ids: number[]): Promise<Product[]> {
-    return this.productRepository.findByIds(ids);
+  async findAll(): Promise<any[]> {
+    return this.productModel.findAll();
+  }
+
+  async findByIds(ids: string[]): Promise<any[]> {
+    const products = await Promise.all(
+      ids.map(id => this.productModel.findById(id))
+    );
+    return products.filter(product => product !== null);
+  }
+
+  async create(productData: any): Promise<any> {
+    return this.productModel.createProduct(productData);
+  }
+
+  async findById(id: string): Promise<any> {
+    return this.productModel.findById(id);
   }
 }

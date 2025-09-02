@@ -1,3 +1,12 @@
+export const COUCHBASE_CONFIG = {
+  connectionString: process.env.COUCHBASE_CONNECTION_STRING || 'couchbase://localhost',
+  username: process.env.COUCHBASE_USERNAME || 'Administrator',
+  password: process.env.COUCHBASE_PASSWORD || 'password',
+  bucketName: process.env.COUCHBASE_BUCKET_NAME || 'default',
+  scopeName: process.env.COUCHBASE_SCOPE_NAME || '_default',
+};
+
+// Keep for backward compatibility but mark as deprecated
 export const DATABASE_CONFIG = {
   host: process.env.DB_HOST || 'localhost',
   port: parseInt(process.env.DB_PORT || '5432'),
@@ -19,9 +28,23 @@ export const AWS_CONFIG = {
 };
 
 export const SQS_CONFIG = {
-  queueUrl: process.env.SQS_QUEUE_URL || 'http://localhost:4566/000000000000/shopflow-events',
+  queueUrl: process.env.SQS_QUEUE_URL || 'https://sqs.eu-central-1.amazonaws.com/285325328062/shopflow-events',
   region: process.env.AWS_REGION || 'us-east-1',
 };
+
+export const KAFKA_CONFIG = {
+  host: process.env.KAFKA_HOST || 'localhost',
+  port: parseInt(process.env.KAFKA_PORT || '9092'),
+  topics: {
+    requestReceived: process.env.KAFKA_REQUEST_RECEIVED_TOPIC || 'request-received',
+    invoiceGenerated: process.env.KAFKA_INVOICE_GENERATED_TOPIC || 'invoice-generated',
+    paymentProcessed: process.env.KAFKA_PAYMENT_PROCESSED_TOPIC || 'payment-processed',
+    shippingCreated: process.env.KAFKA_SHIPPING_CREATED_TOPIC || 'shipping-created',
+    orderCompleted: process.env.KAFKA_ORDER_COMPLETED_TOPIC || 'order-completed',
+    deadLetter: process.env.KAFKA_DEAD_LETTER_TOPIC || 'dead-letter',
+  },
+};
+
 
 export const STRIPE_CONFIG = {
   secretKey: process.env.STRIPE_SECRET_KEY || 'sk_test_...',

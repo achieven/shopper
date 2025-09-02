@@ -1,9 +1,7 @@
 import { IsNumber, IsPositive, IsInt } from 'class-validator';
 
 export class Product {
-  @IsInt()
-  @IsPositive()
-  id: number;
+  id: string;
 
   @IsInt()
   @IsPositive()

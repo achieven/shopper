@@ -1,135 +1,127 @@
-# ShopFlow Shopper - Microservices Architecture
+# ShopFlow Shopper - Microservices E-commerce Platform
 
-A comprehensive e-commerce microservices platform built with NestJS, featuring event-driven architecture, transactional outbox pattern, and AWS SQS message broker.
+A modern e-commerce platform built with microservices architecture using NestJS, Couchbase, and Ottoman ODM.
 
-## 🏗️ Architecture Overview
+## Architecture
 
-The system consists of 6 microservices:
+The platform consists of the following microservices:
 
-1. **Frontend** (React + Vite) - User interface for product selection and checkout
-2. **Web Server** (NestJS) - API gateway with Redis session management
-3. **Invoice Service** (NestJS) - PDF invoice generation and price calculation
-4. **Billing Service** (NestJS) - Stripe payment processing
-5. **Shipping Service** (NestJS) - External shipping partner integration
-6. **Email Service** (NestJS) - Email notifications with Handlebars templates
+- **Web Server**: REST API gateway and web interface
+- **Billing Service**: Payment processing with Stripe integration
+- **Email Service**: Email notifications and templates
+- **Invoice Service**: PDF invoice generation
+- **Shipping Service**: Shipping partner integration
+- **Frontend**: React-based user interface
 
-## 🔄 Event Flow
+## Technology Stack
 
-```
-Frontend → Web Server → SQS → Invoice Service → SQS → Billing Service → SQS → Shipping Service
-                                                                    ↓
-                                                              Email Service
-```
-
-## 🛠️ Technology Stack
-
-- **Backend**: NestJS, TypeScript, TypeORM
-- **Frontend**: React, Vite, TypeScript
-- **Database**: PostgreSQL
-- **Cache**: Redis
-- **Message Broker**: AWS SQS (with LocalStack for development)
+- **Backend**: NestJS (Node.js framework)
+- **Database**: Couchbase (NoSQL document database)
+- **ODM**: Ottoman (Couchbase ODM for Node.js)
+- **Message Broker**: AWS SQS (via LocalStack for development)
 - **Payment**: Stripe
-- **Email**: Nodemailer with Handlebars templates
-- **PDF Generation**: PDFKit
+- **Frontend**: React + Vite
 - **Containerization**: Docker & Docker Compose
 
-## 🚀 Quick Start
+## Prerequisites
 
-### Prerequisites
+- Docker and Docker Compose
+- Node.js 18+ and npm
+- AWS CLI (optional, for production)
 
-- Node.js 18+
-- Docker & Docker Compose
-- AWS CLI (for production)
+## Quick Start
 
-### 1. Clone and Setup
+1. **Clone the repository**
+   ```bash
+   git clone <repository-url>
+   cd shopper
+   ```
 
-```bash
-git clone <repository-url>
-cd shopflow-shopper
-npm install
-```
+2. **Start the infrastructure services**
+   ```bash
+   docker-compose up -d
+   ```
 
-### 2. Start Infrastructure
+   This will start:
+   - Couchbase (port 8091 for web UI)
+   - Redis (port 6379)
+   - LocalStack (port 4566 for SQS)
 
-```bash
-# Start PostgreSQL, Redis, and LocalStack
-npm run docker:up
-```
+3. **Initialize Couchbase**
+   ```bash
+   # Wait for Couchbase to be ready (check http://localhost:8091)
+   # Then run the initialization script
+   ./init-couchbase.sh
+   ```
 
-### 3. Build Shared Library
+4. **Install dependencies**
+   ```bash
+   npm install
+   ```
 
-```bash
-cd libs/shared
-npm install
-npm run build
-cd ../..
-```
+5. **Build the shared library**
+   ```bash
+   cd libs/shared
+   npm install
+   npm run build
+   cd ../..
+   ```
 
-### 4. Start All Services
+6. **Start the microservices**
+   ```bash
+   # Start all services in development mode
+   npm run start:dev
+   ```
 
-```bash
-# Start all microservices in development mode
-npm run dev
-```
+## Database Setup
 
-This will start:
-- Frontend: http://localhost:3000
-- Web Server: http://localhost:3001
-- Email Service
-- Invoice service
-- Billing service
-- Shipping service
+### Couchbase Configuration
 
-## 📁 Project Structure
+The application uses Couchbase as the primary database with the following configuration:
 
-```
-shopflow-shopper/
-├── apps/
-│   ├── frontend/                 # React frontend application
-│   ├── web-server/              # API gateway with session management
-│   ├── invoice-service/         # PDF generation and pricing
-│   ├── billing-service/         # Stripe payment processing
-│   ├── shipping-service/        # Shipping partner integration
-│   └── email-service/           # Email notifications
-├── libs/
-│   └── shared/                  # Shared types and utilities
-├── docker-compose.yml           # Infrastructure services
-├── init.sql                     # Database schema
-└── package.json                 # Root package.json
-```
+- **Connection**: `couchbase://localhost`
+- **Bucket**: `shopflow`
+- **Username**: `Administrator`
+- **Password**: `password`
 
-## 🔧 Configuration
+### Collections
 
-### Environment Variables
+The application uses the following collections in the `shopflow` bucket:
 
-Create `.env` files in each service directory:
+- `users` - User accounts and profiles
+- `products` - Product catalog
+- `requests` - Order requests
+- `request_items` - Individual items in orders
+- `invoices` - Generated invoices
+- `outbox_messages` - Event outbox for reliable messaging
 
-```bash
-# Database
-DB_HOST=localhost
-DB_PORT=5432
-DB_USERNAME=db_user
-DB_PASSWORD=db_password
-DB_NAME=db_name
+### Indexes
 
-# Redis
-REDIS_HOST=localhost
-REDIS_PORT=6379
+Primary indexes are automatically created for all collections during initialization.
 
-# AWS (for LocalStack development)
+## Environment Variables
+
+Create a `.env` file in the root directory:
+
+```env
+# Couchbase Configuration
+COUCHBASE_CONNECTION_STRING=couchbase://localhost
+COUCHBASE_USERNAME=Administrator
+COUCHBASE_PASSWORD=password
+COUCHBASE_BUCKET_NAME=shopflow
+COUCHBASE_SCOPE_NAME=_default
+
+# AWS Configuration (for SQS)
 AWS_REGION=us-east-1
 AWS_ACCESS_KEY_ID=test
 AWS_SECRET_ACCESS_KEY=test
-AWS_ENDPOINT=http://localhost:4566
-
-# SQS
 SQS_QUEUE_URL=http://localhost:4566/000000000000/shopflow-events
 
-# Stripe (for testing)
+# Stripe Configuration
 STRIPE_SECRET_KEY=sk_test_...
 STRIPE_PUBLISHABLE_KEY=pk_test_...
 
-# Email
+# Email Configuration
 EMAIL_FROM=noreply@shopflow.com
 SMTP_HOST=smtp.gmail.com
 SMTP_PORT=587
@@ -137,133 +129,112 @@ SMTP_SECURE=false
 SMTP_USER=your-email@gmail.com
 SMTP_PASS=your-app-password
 
-# Shipping
-SHIPPING_API_KEY=test_key
+# Shipping Configuration
+SHIPPING_API_KEY=your-shipping-api-key
 SHIPPING_BASE_URL=https://api.shipping-partner.com
 ```
 
-## 🏃‍♂️ Running Individual Services
+## Development
 
-```bash
-# Frontend
-cd apps/frontend && npm run dev
+### Project Structure
 
-# Web Server
-cd apps/web-server && npm run start:dev
-
-# Invoice Service
-cd apps/invoice-service && npm run start:dev
-
-# Billing Service
-cd apps/billing-service && npm run start:dev
-
-# Shipping Service
-cd apps/shipping-service && npm run start:dev
-
-# Email Service
-cd apps/email-service && npm run start:dev
+```
+shopper/
+├── apps/
+│   ├── billing-service/     # Payment processing
+│   ├── email-service/       # Email notifications
+│   ├── invoice-service/     # Invoice generation
+│   ├── shipping-service/    # Shipping integration
+│   ├── web-server/         # REST API gateway
+│   └── frontend/           # React frontend
+├── libs/
+│   └── shared/             # Shared types and utilities
+├── docker-compose.yml      # Infrastructure services
+├── init-couchbase.sh       # Couchbase initialization
+└── README.md
 ```
 
-## 🧪 Testing the Flow
-
-1. **Access Frontend**: http://localhost:3000
-2. **Select Products**: Choose products and quantities
-3. **Checkout**: Click "Checkout" to create an order
-4. **Monitor Logs**: Watch the console logs for event processing
-
-### Expected Flow:
-
-1. Frontend sends order to Web Server
-2. Web Server creates request and publishes to SQS
-3. Invoice Service processes the order, generates PDF, publishes event
-4. Billing Service processes payment via Stripe, publishes event
-5. Shipping Service creates shipping order, publishes event
-6. Email Service sends notifications at each step
-
-## 🏗️ Database Schema
-
-The system uses PostgreSQL with the following main tables:
-
-- `users` - Customer information
-- `products` - Product catalog with prices
-- `requests` - Order tracking
-- `request_items` - Order line items
-- `invoices` - Generated PDF invoices
-- `outbox` - Transactional outbox for reliable messaging
-
-## 🔄 Transactional Outbox Pattern
-
-Each service implements the transactional outbox pattern:
-
-1. **Database Transaction**: Updates business data and creates outbox message
-2. **Message Publishing**: Publishes to SQS outside the transaction
-3. **Reliability**: If publishing fails, message remains in outbox for retry
-
-## 🚀 Deployment
-
-### Lambda Deployment
-
-Each service can be deployed to AWS Lambda:
+### Running Individual Services
 
 ```bash
-# Build all services
-npm run build
+# Start a specific service
+cd apps/web-server
+npm run start:dev
 
-# Deploy to Lambda
-npm run deploy:lambda
+# Or start all services
+npm run start:dev
 ```
 
-### Docker Deployment
+### Database Operations
+
+The application uses Ottoman ODM for database operations. All models are defined in `libs/shared/src/models/` and provide:
+
+- CRUD operations
+- Query methods
+- Relationship handling
+- Validation
+
+### Event-Driven Architecture
+
+The platform uses an event-driven architecture with:
+
+1. **Outbox Pattern**: Reliable event publishing
+2. **SQS**: Message queuing
+3. **Event Types**: Standardized event definitions
+
+## API Endpoints
+
+### Web Server (Port 3000)
+
+- `GET /products` - List all products
+- `POST /products` - Create a new product
+- `GET /requests` - List all requests
+- `POST /requests` - Create a new request
+- `GET /requests/:id` - Get request details
+
+## Testing
 
 ```bash
-# Build and run with Docker Compose
-docker-compose -f docker-compose.prod.yml up -d
+# Run tests for all services
+npm test
+
+# Run tests for a specific service
+cd apps/web-server
+npm test
 ```
 
-## 📊 Monitoring
+## Production Deployment
 
-- **Database**: PostgreSQL logs
-- **Redis**: Redis logs
-- **SQS**: AWS SQS console (or LocalStack)
-- **Services**: Console logs for each microservice
+1. **Update environment variables** for production settings
+2. **Set up Couchbase cluster** with proper security
+3. **Configure AWS SQS** for production
+4. **Set up monitoring and logging**
+5. **Deploy using your preferred method** (Docker, Kubernetes, etc.)
 
-## 🔒 Security Considerations
+## Troubleshooting
 
-- All external API calls use environment variables
-- Database connections use connection pooling
-- Redis sessions are properly configured
-- Stripe integration follows security best practices
+### Couchbase Connection Issues
 
-## 🤝 Contributing
+1. Ensure Couchbase is running: `docker-compose ps`
+2. Check Couchbase web UI: http://localhost:8091
+3. Verify bucket exists: `shopflow`
+4. Check connection string in environment variables
+
+### Service Startup Issues
+
+1. Check logs: `docker-compose logs <service-name>`
+2. Verify all dependencies are installed
+3. Ensure shared library is built
+4. Check environment variables
+
+## Contributing
 
 1. Fork the repository
 2. Create a feature branch
 3. Make your changes
-4. Add tests if applicable
+4. Add tests
 5. Submit a pull request
 
-## 📄 License
+## License
 
 This project is licensed under the MIT License.
-
-## 🆘 Troubleshooting
-
-### Common Issues
-
-1. **Database Connection**: Ensure PostgreSQL is running and accessible
-2. **Redis Connection**: Check Redis is running on port 6379
-3. **SQS Issues**: Verify LocalStack is running and SQS queue exists
-4. **Port Conflicts**: Ensure no other services are using the required ports
-
-### Logs
-
-Check service logs for detailed error information:
-
-```bash
-# View service logs
-docker-compose logs <service-name>
-```
-
-## 📞 Support
-
-For questions or issues, please open a GitHub issue or contact the development team.

@@ -1,3 +1,4 @@
+import { Product } from './product';
 import { RequestStatus } from './request';
 
 export enum EventType {
@@ -10,7 +11,7 @@ export enum EventType {
 
 export interface BaseEvent {
   eventType: EventType;
-  requestId: number;
+  requestId: string;
   timestamp: Date;
   data: any;
 }
@@ -20,11 +21,7 @@ export interface RequestCreatedEvent extends BaseEvent {
   data: {
     userId: number;
     totalPrice: number;
-    products: Array<{
-      id: number;
-      quantity: number;
-      price: number;
-    }>;
+    products: Array<Product>;
   };
 }
 
@@ -57,7 +54,6 @@ export interface ShippingCreatedEvent extends BaseEvent {
 export interface OrderCompletedEvent extends BaseEvent {
   eventType: EventType.ORDER_COMPLETED;
   data: {
-    requestId: number;
     status: RequestStatus;
   };
 }

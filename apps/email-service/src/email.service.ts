@@ -1,38 +1,41 @@
 import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
 import * as nodemailer from 'nodemailer';
-import { Request } from './entities/request.entity';
-import { RequestItem } from './entities/request-item.entity';
-import { User } from './entities/user.entity';
-import { Product } from './entities/product.entity';
-import { Invoice } from './entities/invoice.entity';
-import { EventType } from '@shopflow/shared';
-import { EMAIL_CONFIG } from '@shopflow/shared';
+import { 
+  UserModel, 
+  RequestModel, 
+  RequestItemModel, 
+  ProductModel, 
+  InvoiceModel,
+  EMAIL_CONFIG 
+} from '@shopflow/shared';
 import { EmailTemplateService, EmailData } from './email-template.service';
 
 @Injectable()
 export class EmailService {
   private transporter: nodemailer.Transporter;
+  private userModel: UserModel;
+  private requestModel: RequestModel;
+  private requestItemModel: RequestItemModel;
+  private productModel: ProductModel;
+  private invoiceModel: InvoiceModel;
 
   constructor(
-    @InjectRepository(Request)
-    private readonly requestRepository: Repository<Request>,
-    @InjectRepository(RequestItem)
-    private readonly requestItemRepository: Repository<RequestItem>,
-    @InjectRepository(User)
-    private readonly userRepository: Repository<User>,
-    @InjectRepository(Product)
-    private readonly productRepository: Repository<Product>,
-    @InjectRepository(Invoice)
-    private readonly invoiceRepository: Repository<Invoice>,
     private readonly emailTemplateService: EmailTemplateService,
   ) {
     this.setupTransporter();
+    this.initializeModels();
+  }
+
+  private initializeModels() {
+    this.userModel = new UserModel();
+    this.requestModel = new RequestModel();
+    this.requestItemModel = new RequestItemModel();
+    this.productModel = new ProductModel();
+    this.invoiceModel = new InvoiceModel();
   }
 
   private setupTransporter() {
-    this.transporter = nodemailer.createTransporter({
+    this.transporter = nodemailer.createTransport({
       host: EMAIL_CONFIG.smtp.host,
       port: EMAIL_CONFIG.smtp.port,
       secure: EMAIL_CONFIG.smtp.secure,
@@ -40,7 +43,7 @@ export class EmailService {
     });
   }
 
-  async sendOrderConfirmationEmail(requestId: number): Promise<void> {
+  async sendOrderConfirmationEmail(requestId: string): Promise<void> {
     const emailData = await this.getEmailData(requestId);
     const content = this.emailTemplateService.generateEmailContent('orderConfirmation', emailData);
     const subject = this.emailTemplateService.getEmailSubject('orderConfirmation', requestId);
@@ -48,13 +51,11 @@ export class EmailService {
     await this.sendEmail(emailData.customerName, content, subject);
   }
 
-  async sendInvoiceGeneratedEmail(requestId: number): Promise<void> {
+  async sendInvoiceGeneratedEmail(requestId: string): Promise<void> {
     const emailData = await this.getEmailData(requestId);
     
     // Get invoice URL
-    const invoice = await this.invoiceRepository.findOne({
-      where: { requestId },
-    });
+    const invoice = await this.invoiceModel.findByRequestId(requestId);
     if (invoice) {
       emailData.invoiceUrl = invoice.pdfUrl;
     }
@@ -65,7 +66,7 @@ export class EmailService {
     await this.sendEmail(emailData.customerName, content, subject);
   }
 
-  async sendPaymentProcessedEmail(requestId: number, chargeId: string): Promise<void> {
+  async sendPaymentProcessedEmail(requestId: string, chargeId: string): Promise<void> {
     const emailData = await this.getEmailData(requestId);
     emailData.chargeId = chargeId;
 
@@ -75,7 +76,7 @@ export class EmailService {
     await this.sendEmail(emailData.customerName, content, subject);
   }
 
-  async sendShippingCreatedEmail(requestId: number, trackingId: string): Promise<void> {
+  async sendShippingCreatedEmail(requestId: string, trackingId: string): Promise<void> {
     const emailData = await this.getEmailData(requestId);
     emailData.trackingId = trackingId;
 
@@ -85,7 +86,7 @@ export class EmailService {
     await this.sendEmail(emailData.customerName, content, subject);
   }
 
-  async sendOrderCompletedEmail(requestId: number): Promise<void> {
+  async sendOrderCompletedEmail(requestId: string): Promise<void> {
     const emailData = await this.getEmailData(requestId);
 
     const content = this.emailTemplateService.generateEmailContent('orderCompleted', emailData);
@@ -94,32 +95,30 @@ export class EmailService {
     await this.sendEmail(emailData.customerName, content, subject);
   }
 
-  private async getEmailData(requestId: number): Promise<EmailData> {
-    const request = await this.requestRepository.findOne({
-      where: { id: requestId },
-      relations: ['items'],
-    });
+  private async getEmailData(requestId: string): Promise<EmailData> {
+    const request = await this.requestModel.findById(requestId);
 
     if (!request) {
       throw new Error(`Request ${requestId} not found`);
     }
 
-    const user = await this.userRepository.findOne({
-      where: { id: request.userId },
-    });
+    const user = await this.userModel.findById(request.userId);
 
     if (!user) {
       throw new Error(`User ${request.userId} not found`);
     }
 
-    const productIds = request.items.map(item => item.productId);
-    const products = await this.productRepository.findByIds(productIds);
+    const requestItems = await this.requestItemModel.findByRequestId(requestId);
+    const productIds = requestItems.map(item => item.productId);
+    const products = await Promise.all(
+      productIds.map(id => this.productModel.findById(id))
+    );
 
     return {
       requestId: request.id,
       totalPrice: Number(request.totalPrice),
-      products: request.items.map(item => {
-        const product = products.find(p => p.id === item.productId);
+      products: requestItems.map(item => {
+        const product = products.find(p => p?.id === item.productId);
         return {
           name: product?.name || 'Unknown Product',
           quantity: item.quantity,

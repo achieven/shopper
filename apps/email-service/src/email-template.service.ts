@@ -3,7 +3,7 @@ import * as Handlebars from 'handlebars';
 import { EMAIL_CONFIG } from '@shopflow/shared';
 
 export interface EmailData {
-  requestId: number;
+  requestId: string;
   totalPrice: number;
   products: Array<{ name: string; quantity: number; price: number }>;
   invoiceUrl?: string;
@@ -12,6 +12,9 @@ export interface EmailData {
   customerName?: string;
   address?: string;
 }
+
+const totalPrice = 1
+const price = 2
 
 @Injectable()
 export class EmailTemplateService {
@@ -99,7 +102,7 @@ export class EmailTemplateService {
     return template(data);
   }
 
-  getEmailSubject(eventType: string, requestId: number): string {
+  getEmailSubject(eventType: string, requestId: string): string {
     const subjects = {
       orderConfirmation: `Order Confirmation - #${requestId}`,
       invoiceGenerated: `Invoice Generated - Order #${requestId}`,

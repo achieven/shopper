@@ -1,30 +1,29 @@
 import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, DataSource } from 'typeorm';
 import { SQS } from 'aws-sdk';
-import { Request } from './entities/request.entity';
-import { RequestItem } from './entities/request-item.entity';
-import { User } from './entities/user.entity';
-import { OutboxMessage } from './entities/outbox-message.entity';
-import { EventType, RequestStatus, SQS_CONFIG, AWS_CONFIG } from '@shopflow/shared';
+import { 
+  RequestModel, 
+  RequestItemModel, 
+  UserModel, 
+  OutboxMessageModel,
+  EventType, 
+  RequestStatus, 
+  SQS_CONFIG, 
+  AWS_CONFIG 
+} from '@shopflow/shared';
 import { StripeService } from './stripe.service';
 
 @Injectable()
 export class BillingService {
   private readonly sqs: SQS;
+  private requestModel: RequestModel;
+  private requestItemModel: RequestItemModel;
+  private userModel: UserModel;
+  private outboxModel: OutboxMessageModel;
 
   constructor(
-    @InjectRepository(Request)
-    private readonly requestRepository: Repository<Request>,
-    @InjectRepository(RequestItem)
-    private readonly requestItemRepository: Repository<RequestItem>,
-    @InjectRepository(User)
-    private readonly userRepository: Repository<User>,
-    @InjectRepository(OutboxMessage)
-    private readonly outboxRepository: Repository<OutboxMessage>,
     private readonly stripeService: StripeService,
-    private readonly dataSource: DataSource,
   ) {
+    this.initializeModels();
     this.sqs = new SQS({
       region: AWS_CONFIG.region,
       endpoint: AWS_CONFIG.endpoint,
@@ -35,34 +34,30 @@ export class BillingService {
     });
   }
 
-  async processPayment(requestId: number): Promise<void> {
-    const queryRunner = this.dataSource.createQueryRunner();
-    await queryRunner.connect();
-    await queryRunner.startTransaction();
+  private initializeModels() {
+    this.requestModel = new RequestModel();
+    this.requestItemModel = new RequestItemModel();
+    this.userModel = new UserModel();
+    this.outboxModel = new OutboxMessageModel();
+  }
 
+  async processPayment(requestId: string): Promise<void> {
     try {
-      // Get request with items and user
-      const request = await this.requestRepository.findOne({
-        where: { id: requestId },
-        relations: ['items'],
-      });
+      // Get request
+      const request = await this.requestModel.findById(requestId);
 
       if (!request) {
         throw new Error(`Request ${requestId} not found`);
       }
 
-      const user = await this.userRepository.findOne({
-        where: { id: request.userId },
-      });
+      const user = await this.userModel.findById(request.userId);
 
       if (!user) {
         throw new Error(`User ${request.userId} not found`);
       }
 
       // Verify price matches sum of products
-      const items = await this.requestItemRepository.find({
-        where: { requestId: request.id },
-      });
+      const items = await this.requestItemModel.findByRequestId(requestId);
 
       const calculatedTotal = items.reduce((sum, item) => sum + Number(item.price), 0);
       
@@ -75,54 +70,47 @@ export class BillingService {
         Number(request.totalPrice),
         user.customerId,
         {
-          requestId: request.id.toString(),
-          userId: request.userId.toString(),
+          requestId: request.id,
+          userId: request.userId,
         }
       );
 
       // Update request with charge ID
-      await queryRunner.manager.update(Request, requestId, {
+      await this.requestModel.updateById(requestId, {
         chargeId: charge.id,
         status: RequestStatus.BILLED,
       });
 
       // Create outbox message
-      const outboxMessage = this.outboxRepository.create({
-        requestId: request.id,
+      const outboxMessage = await this.outboxModel.createOutboxMessage({
         eventType: EventType.PAYMENT_PROCESSED,
         eventData: {
           chargeId: charge.id,
           amount: request.totalPrice,
           customerId: user.customerId,
         },
+        status: 'pending',
+        retryCount: 0,
+        maxRetries: 3,
       });
-      await queryRunner.manager.save(outboxMessage);
 
-      await queryRunner.commitTransaction();
-
-      // Publish to message broker (outside transaction)
+      // Publish to message broker
       try {
         await this.publishPaymentProcessed(requestId, charge.id, request.totalPrice, user.customerId);
 
         // Mark as published
-        await this.outboxRepository.update(
-          { id: outboxMessage.id },
-          { published: true, publishedAt: new Date() }
-        );
+        await this.outboxModel.markAsSent(outboxMessage.id);
       } catch (error) {
         console.error('Failed to publish to message broker:', error);
         // Message will be retried by outbox processor
       }
     } catch (error) {
-      await queryRunner.rollbackTransaction();
       throw error;
-    } finally {
-      await queryRunner.release();
     }
   }
 
   private async publishPaymentProcessed(
-    requestId: number,
+    requestId: string,
     chargeId: string,
     amount: number,
     customerId: string,
@@ -145,8 +133,8 @@ export class BillingService {
           StringValue: EventType.PAYMENT_PROCESSED,
         },
         RequestId: {
-          DataType: 'Number',
-          StringValue: requestId.toString(),
+          DataType: 'String',
+          StringValue: requestId,
         },
       },
     };

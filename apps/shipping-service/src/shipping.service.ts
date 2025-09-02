@@ -1,33 +1,31 @@
 import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, DataSource } from 'typeorm';
 import { SQS } from 'aws-sdk';
-import { Request } from './entities/request.entity';
-import { RequestItem } from './entities/request-item.entity';
-import { User } from './entities/user.entity';
-import { Product } from './entities/product.entity';
-import { OutboxMessage } from './entities/outbox-message.entity';
-import { EventType, RequestStatus, SQS_CONFIG, AWS_CONFIG } from '@shopflow/shared';
+import { 
+  RequestModel, 
+  RequestItemModel, 
+  UserModel, 
+  ProductModel, 
+  OutboxMessageModel,
+  EventType, 
+  RequestStatus, 
+  SQS_CONFIG, 
+  AWS_CONFIG 
+} from '@shopflow/shared';
 import { ShippingPartnerService } from './shipping-partner.service';
 
 @Injectable()
 export class ShippingService {
   private readonly sqs: SQS;
+  private requestModel: RequestModel;
+  private requestItemModel: RequestItemModel;
+  private userModel: UserModel;
+  private productModel: ProductModel;
+  private outboxModel: OutboxMessageModel;
 
   constructor(
-    @InjectRepository(Request)
-    private readonly requestRepository: Repository<Request>,
-    @InjectRepository(RequestItem)
-    private readonly requestItemRepository: Repository<RequestItem>,
-    @InjectRepository(User)
-    private readonly userRepository: Repository<User>,
-    @InjectRepository(Product)
-    private readonly productRepository: Repository<Product>,
-    @InjectRepository(OutboxMessage)
-    private readonly outboxRepository: Repository<OutboxMessage>,
     private readonly shippingPartnerService: ShippingPartnerService,
-    private readonly dataSource: DataSource,
   ) {
+    this.initializeModels();
     this.sqs = new SQS({
       region: AWS_CONFIG.region,
       endpoint: AWS_CONFIG.endpoint,
@@ -38,89 +36,87 @@ export class ShippingService {
     });
   }
 
-  async processShipping(requestId: number): Promise<void> {
-    const queryRunner = this.dataSource.createQueryRunner();
-    await queryRunner.connect();
-    await queryRunner.startTransaction();
+  private initializeModels() {
+    this.requestModel = new RequestModel();
+    this.requestItemModel = new RequestItemModel();
+    this.userModel = new UserModel();
+    this.productModel = new ProductModel();
+    this.outboxModel = new OutboxMessageModel();
+  }
 
+  async processShipping(requestId: string): Promise<void> {
     try {
-      // Get request with items, user, and products
-      const request = await this.requestRepository.findOne({
-        where: { id: requestId },
-        relations: ['items'],
-      });
+      // Get request
+      const request = await this.requestModel.findById(requestId);
 
       if (!request) {
         throw new Error(`Request ${requestId} not found`);
       }
 
-      const user = await this.userRepository.findOne({
-        where: { id: request.userId },
-      });
+      const user = await this.userModel.findById(request.userId);
 
       if (!user) {
         throw new Error(`User ${request.userId} not found`);
       }
 
-      const productIds = request.items.map(item => item.productId);
-      const products = await this.productRepository.findByIds(productIds);
+      const requestItems = await this.requestItemModel.findByRequestId(requestId);
+      const productIds = requestItems.map(item => item.productId);
+      const products = await Promise.all(
+        productIds.map(id => this.productModel.findById(id))
+      );
 
       // Create shipping order with partner
-      const shippingOrder = await this.shippingPartnerService.createShippingOrder(
-        user.address,
-        request.items.map(item => {
-          const product = products.find(p => p.id === item.productId);
+      const shippingOrder = await this.shippingPartnerService.createShippingOrder({
+        customerName: user.name || user.email.split('@')[0],
+        address: user.address,
+        items: requestItems.map(item => {
+          const product = products.find(p => p?.id === item.productId);
           return {
             name: product?.name || 'Unknown Product',
             quantity: item.quantity,
+            weight: product?.weight || 1, // Default weight
           };
-        })
-      );
+        }),
+      });
 
       // Update request with tracking ID
-      await queryRunner.manager.update(Request, requestId, {
+      await this.requestModel.updateById(requestId, {
         trackingId: shippingOrder.trackingId,
         status: RequestStatus.SHIPPED,
       });
 
       // Create outbox message
-      const outboxMessage = this.outboxRepository.create({
-        requestId: request.id,
+      const outboxMessage = await this.outboxModel.createOutboxMessage({
         eventType: EventType.SHIPPING_CREATED,
         eventData: {
           trackingId: shippingOrder.trackingId,
-          address: user.address,
+          shippingPartner: shippingOrder.partner,
+          estimatedDelivery: shippingOrder.estimatedDelivery,
         },
+        status: 'pending',
+        retryCount: 0,
+        maxRetries: 3,
       });
-      await queryRunner.manager.save(outboxMessage);
 
-      await queryRunner.commitTransaction();
-
-      // Publish to message broker (outside transaction)
+      // Publish to message broker
       try {
-        await this.publishShippingCreated(requestId, shippingOrder.trackingId, user.address);
+        await this.publishShippingCreated(requestId, shippingOrder.trackingId, shippingOrder.partner);
 
         // Mark as published
-        await this.outboxRepository.update(
-          { id: outboxMessage.id },
-          { published: true, publishedAt: new Date() }
-        );
+        await this.outboxModel.markAsSent(outboxMessage.id);
       } catch (error) {
         console.error('Failed to publish to message broker:', error);
         // Message will be retried by outbox processor
       }
     } catch (error) {
-      await queryRunner.rollbackTransaction();
       throw error;
-    } finally {
-      await queryRunner.release();
     }
   }
 
   private async publishShippingCreated(
-    requestId: number,
+    requestId: string,
     trackingId: string,
-    address: string,
+    shippingPartner: string,
   ): Promise<void> {
     const params: SQS.SendMessageRequest = {
       QueueUrl: SQS_CONFIG.queueUrl,
@@ -130,7 +126,7 @@ export class ShippingService {
         timestamp: new Date().toISOString(),
         data: {
           trackingId,
-          address,
+          shippingPartner,
         },
       }),
       MessageAttributes: {
@@ -139,8 +135,8 @@ export class ShippingService {
           StringValue: EventType.SHIPPING_CREATED,
         },
         RequestId: {
-          DataType: 'Number',
-          StringValue: requestId.toString(),
+          DataType: 'String',
+          StringValue: requestId,
         },
       },
     };

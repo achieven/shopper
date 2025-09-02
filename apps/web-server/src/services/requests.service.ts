@@ -1,110 +1,128 @@
 import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, DataSource } from 'typeorm';
-import { Request } from '../entities/request.entity';
-import { RequestItem } from '../entities/request-item.entity';
-import { OutboxMessage } from '../entities/outbox-message.entity';
-import { Product } from '../entities/product.entity';
-import { CreateRequestDto, EventType, RequestStatus } from '@shopflow/shared';
+import { 
+  RequestModel, 
+  RequestItemModel, 
+  OutboxMessageModel, 
+  ProductModel,
+  CreateRequestDto, 
+  EventType, 
+  RequestStatus 
+} from '@shopflow/shared';
 import { MessageBrokerService } from './message-broker.service';
 
 @Injectable()
 export class RequestsService {
+  private requestModel: RequestModel;
+  private requestItemModel: RequestItemModel;
+  private outboxModel: OutboxMessageModel;
+  private productModel: ProductModel;
+
   constructor(
-    @InjectRepository(Request)
-    private readonly requestRepository: Repository<Request>,
-    @InjectRepository(RequestItem)
-    private readonly requestItemRepository: Repository<RequestItem>,
-    @InjectRepository(OutboxMessage)
-    private readonly outboxRepository: Repository<OutboxMessage>,
-    @InjectRepository(Product)
-    private readonly productRepository: Repository<Product>,
     private readonly messageBrokerService: MessageBrokerService,
-    private readonly dataSource: DataSource,
-  ) {}
+  ) {
+    this.initializeModels();
+  }
 
-  async create(createRequestDto: CreateRequestDto): Promise<Request> {
-    const queryRunner = this.dataSource.createQueryRunner();
-    await queryRunner.connect();
-    await queryRunner.startTransaction();
+  private initializeModels() {
+    this.requestModel = new RequestModel();
+    this.requestItemModel = new RequestItemModel();
+    this.productModel = new ProductModel();
+    this.outboxModel = new OutboxMessageModel();
+    
+  }
 
+  async create(createRequestDto: CreateRequestDto): Promise<any> {
     try {
       // Get products with prices
       const productIds = createRequestDto.products.map(p => p.id);
-      const products = await this.productRepository.findByIds(productIds);
+      let promises = []
+      for (let id of productIds) {
+        promises.push(this.productModel.findById(id))
+      }
+      const products = await Promise.all(promises);
       
       // Calculate total price
       const totalPrice = createRequestDto.products.reduce((sum, item) => {
-        const product = products.find(p => p.id === item.id);
+        const product = products.find(p => p?.id === item.id);
         return sum + (product?.price || 0) * item.quantity;
       }, 0);
 
       // Create request
-      const request = this.requestRepository.create({
-        userId: createRequestDto.userId,
-        totalPrice,
-        status: RequestStatus.PENDING,
-      });
-      const savedRequest = await queryRunner.manager.save(request);
+      // const request = await this.requestModel.createRequest({
+      //   userId: createRequestDto.userId,
+      //   totalPrice,
+      //   status: RequestStatus.PENDING,
+      // });
 
-      // Create request items
-      const requestItems = createRequestDto.products.map(item => {
-        const product = products.find(p => p.id === item.id);
-        return this.requestItemRepository.create({
-          requestId: savedRequest.id,
-          productId: item.id,
-          quantity: item.quantity,
-          price: product?.price || 0,
-        });
-      });
-      await queryRunner.manager.save(requestItems);
+      // // Create request items
+      // const requestItems = await Promise.all(
+      //   createRequestDto.products.map(async (item) => {
+      //     const product = products.find(p => p?.id === item.id);
+      //     return this.requestItemModel.createRequestItem({
+      //       requestId: request.id,
+      //       productId: item.id,
+      //       quantity: item.quantity,
+      //       price: product?.price || 0,
+      //       totalPrice: (product?.price || 0) * item.quantity,
+      //     });
+      //   })
+      // );
 
-      // Create outbox message
-      const outboxMessage = this.outboxRepository.create({
-        requestId: savedRequest.id,
-        eventType: EventType.REQUEST_CREATED,
-        eventData: {
-          userId: createRequestDto.userId,
-          totalPrice,
-          products: createRequestDto.products.map(item => {
-            const product = products.find(p => p.id === item.id);
-            return {
-              id: item.id,
-              quantity: item.quantity,
-              price: product?.price || 0,
-            };
-          }),
-        },
-      });
-      await queryRunner.manager.save(outboxMessage);
+      // // Create outbox message
+      // const outboxMessage = await this.outboxModel.createOutboxMessage({
+      //   eventType: EventType.REQUEST_CREATED,
+      //   eventData: {
+      //     userId: createRequestDto.userId,
+      //     totalPrice,
+      //     products: createRequestDto.products.map(item => {
+      //       const product = products.find(p => p?.id === item.id);
+      //       return {
+      //         id: item.id,
+      //         quantity: item.quantity,
+      //         price: product?.price || 0,
+      //       };
+      //     }),
+      //   },
+      //   status: 'pending',
+      //   retryCount: 0,
+      //   maxRetries: 3,
+      // });
 
-      await queryRunner.commitTransaction();
-
-      // Publish to message broker (outside transaction)
+      // Publish to message broker
       try {
         await this.messageBrokerService.publishEvent({
           eventType: EventType.REQUEST_CREATED,
-          requestId: savedRequest.id,
+          requestId: '1',
           timestamp: new Date(),
-          data: outboxMessage.eventData,
+          data: {
+            userId: createRequestDto.userId,
+            totalPrice,
+            products: createRequestDto.products,
+          }
         });
 
         // Mark as published
-        await this.outboxRepository.update(
-          { id: outboxMessage.id },
-          { published: true, publishedAt: new Date() }
-        );
+        // await this.outboxModel.markAsSent(outboxMessage.id);
       } catch (error) {
         console.error('Failed to publish to message broker:', error);
         // Message will be retried by outbox processor
       }
 
-      return savedRequest;
+      // return request;
     } catch (error) {
-      await queryRunner.rollbackTransaction();
       throw error;
-    } finally {
-      await queryRunner.release();
     }
+  }
+
+  async findAll(): Promise<any[]> {
+    return this.requestModel.findAll();
+  }
+
+  async findById(id: string): Promise<any> {
+    return this.requestModel.findById(id);
+  }
+
+  async findByUserId(userId: string): Promise<any[]> {
+    return this.requestModel.findByUserId(userId);
   }
 }

@@ -1,29 +1,32 @@
 #!/bin/bash
 
-echo "🚀 Setting up ShopFlow Shopper Microservices..."
+echo "🚀 Setting up ShopFlow Shopper with Couchbase..."
 
-# Check if Node.js is installed
-if ! command -v node &> /dev/null; then
-    echo "❌ Node.js is not installed. Please install Node.js 18+ first."
+# Check if Docker is running
+if ! docker info > /dev/null 2>&1; then
+    echo "❌ Docker is not running. Please start Docker and try again."
     exit 1
 fi
 
-# Check if Docker is installed
-if ! command -v docker &> /dev/null; then
-    echo "❌ Docker is not installed. Please install Docker first."
-    exit 1
-fi
+# Start infrastructure services
+echo "📦 Starting infrastructure services..."
+docker-compose up -d
 
-# Check if Docker Compose is installed
-if ! command -v docker-compose &> /dev/null; then
-    echo "❌ Docker Compose is not installed. Please install Docker Compose first."
-    exit 1
-fi
+# Wait for Couchbase to be ready
+echo "⏳ Waiting for Couchbase to be ready..."
+until curl -s http://localhost:8091/pools > /dev/null; do
+    echo "   Waiting for Couchbase..."
+    sleep 5
+done
 
-echo "✅ Prerequisites check passed"
+echo "✅ Couchbase is ready!"
 
-# Install root dependencies
-echo "📦 Installing root dependencies..."
+# Initialize Couchbase
+echo "🔧 Initializing Couchbase..."
+./init-couchbase.sh
+
+# Install dependencies
+echo "📦 Installing dependencies..."
 npm install
 
 # Build shared library
@@ -33,63 +36,17 @@ npm install
 npm run build
 cd ../..
 
-# Install dependencies for each service
-echo "📦 Installing service dependencies..."
-
-cd apps/frontend
-npm install
-cd ../..
-
-cd apps/web-server
-npm install
-cd ../..
-
-cd apps/invoice-service
-npm install
-cd ../..
-
-cd apps/billing-service
-npm install
-cd ../..
-
-cd apps/shipping-service
-npm install
-cd ../..
-
-cd apps/email-service
-npm install
-cd ../..
-
-echo "✅ Dependencies installed"
-
-# Start infrastructure services
-echo "🐳 Starting infrastructure services..."
-npm run docker:up
-
-# Wait for services to be ready
-echo "⏳ Waiting for services to be ready..."
-sleep 10
-
-# Create SQS queue (if using LocalStack)
-echo "📬 Setting up SQS queue..."
-aws --endpoint-url=http://localhost:4566 sqs create-queue --queue-name shopflow-events --region us-east-1 || echo "Queue might already exist"
-
 echo "✅ Setup complete!"
 echo ""
-echo "🎉 ShopFlow Shopper is ready to run!"
+echo "🎉 ShopFlow Shopper is ready to use!"
 echo ""
-echo "To start all services:"
-echo "  npm run dev"
+echo "📋 Next steps:"
+echo "1. Start the microservices: npm run start:dev"
+echo "2. Access the frontend: http://localhost:3000"
+echo "3. Access Couchbase UI: http://localhost:8091"
+echo "4. Check LocalStack: http://localhost:4566"
 echo ""
-echo "To start individual services:"
-echo "  npm run dev:frontend"
-echo "  npm run dev:web-server"
-echo "  npm run dev:invoice"
-echo "  npm run dev:billing"
-echo "  npm run dev:shipping"
-echo "  npm run dev:email"
-echo ""
-echo "Frontend will be available at: http://localhost:3000"
-echo "Web Server will be available at: http://localhost:3001"
-echo ""
-echo "Don't forget to set up your environment variables in .env files!"
+echo "🔧 Configuration:"
+echo "- Couchbase: Administrator / password"
+echo "- Bucket: shopflow"
+echo "- Collections: users, products, requests, request_items, invoices, outbox_messages"

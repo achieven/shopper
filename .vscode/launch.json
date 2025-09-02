@@ -1,0 +1,314 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Debug Web Server",
+      "type": "node",
+      "request": "launch",
+      "program": "${workspaceFolder}/apps/web-server/dist/apps/web-server/src/main.js",
+      "cwd": "${workspaceFolder}",
+      "runtimeArgs": [
+        "--inspect-brk=9221"
+      ],
+      "sourceMaps": true,
+      "outFiles": ["${workspaceFolder}/**/*.js"],
+      "resolveSourceMapLocations": [
+        "${workspaceFolder}/**",
+        "!**/node_modules/**"
+      ],
+      "stopOnEntry": true,
+      "env": {
+        "NODE_ENV": "development",
+        "PORT": "3001",
+        "COUCHBASE_CONNECTION_STRING": "couchbase://localhost",
+        "COUCHBASE_USERNAME": "Administrator",
+        "COUCHBASE_PASSWORD": "password",
+        "COUCHBASE_BUCKET_NAME": "default",
+        "COUCHBASE_SCOPE_NAME": "_default",
+        "AWS_REGION": "us-east-1",
+        "AWS_ACCESS_KEY_ID": "test",
+        "AWS_SECRET_ACCESS_KEY": "test",
+        "SQS_QUEUE_URL": "http://localhost:4566/000000000000/shopflow-events"
+      },
+      "console": "integratedTerminal",
+      "restart": true,
+      "protocol": "inspector",
+      "port": 9221,
+      "skipFiles": [
+        "<node_internals>/**"
+      ]
+    },
+    {
+      "name": "Debug Billing Service",
+      "type": "node",
+      "request": "launch",
+      "program": "${workspaceFolder}/apps/billing-service/dist/apps/billing-service/src/main.js",
+      "cwd": "${workspaceFolder}",
+      "runtimeArgs": [
+        "--inspect-brk=9222"
+      ],
+      "sourceMaps": true,
+      "outFiles": ["${workspaceFolder}/**/*.js"],
+      "resolveSourceMapLocations": [
+        "${workspaceFolder}/**",
+        "!**/node_modules/**"
+      ],
+      "stopOnEntry": true,
+      "env": {
+        "NODE_ENV": "development",
+        "PORT": "3002",
+        "COUCHBASE_CONNECTION_STRING": "couchbase://localhost",
+        "COUCHBASE_USERNAME": "Administrator",
+        "COUCHBASE_PASSWORD": "password",
+        "COUCHBASE_BUCKET_NAME": "default",
+        "COUCHBASE_SCOPE_NAME": "_default",
+        "AWS_REGION": "us-east-1",
+        "AWS_ACCESS_KEY_ID": "test",
+        "AWS_SECRET_ACCESS_KEY": "test",
+        "SQS_QUEUE_URL": "http://localhost:4566/000000000000/shopflow-events",
+        "STRIPE_SECRET_KEY": "sk_test_...",
+        "STRIPE_PUBLISHABLE_KEY": "pk_test_..."
+      },
+      "console": "integratedTerminal",
+      "restart": true,
+      "protocol": "inspector",
+      "port": 9222,
+      "skipFiles": [
+        "<node_internals>/**"
+      ]
+    },
+    {
+      "name": "Debug Email Service",
+      "type": "node",
+      "request": "launch",
+      "program": "${workspaceFolder}/apps/email-service/dist/apps/email-service/src/main.js",
+      "cwd": "${workspaceFolder}",
+      "runtimeArgs": [
+        "--inspect-brk=9223"
+      ],
+      "sourceMaps": true,
+      "outFiles": ["${workspaceFolder}/**/*.js"],
+      "resolveSourceMapLocations": [
+        "${workspaceFolder}/**",
+        "!**/node_modules/**"
+      ],
+      "stopOnEntry": true,
+      "env": {
+        "NODE_ENV": "development",
+        "PORT": "3003",
+        "COUCHBASE_CONNECTION_STRING": "couchbase://localhost",
+        "COUCHBASE_USERNAME": "Administrator",
+        "COUCHBASE_PASSWORD": "password",
+        "COUCHBASE_BUCKET_NAME": "default",
+        "COUCHBASE_SCOPE_NAME": "_default",
+        "AWS_REGION": "us-east-1",
+        "AWS_ACCESS_KEY_ID": "test",
+        "AWS_SECRET_ACCESS_KEY": "test",
+        "SQS_QUEUE_URL": "http://localhost:4566/000000000000/shopflow-events",
+        "EMAIL_FROM": "noreply@shopflow.com",
+        "SMTP_HOST": "smtp.gmail.com",
+        "SMTP_PORT": "587",
+        "SMTP_SECURE": "false",
+        "SMTP_USER": "your-email@gmail.com",
+        "SMTP_PASS": "your-app-password"
+      },
+      "console": "integratedTerminal",
+      "restart": true,
+      "protocol": "inspector",
+      "port": 9223,
+      "skipFiles": [
+        "<node_internals>/**"
+      ]
+    },
+    {
+      "name": "Debug Invoice Service",
+      "type": "node",
+      "request": "launch",
+      "program": "${workspaceFolder}/apps/invoice-service/dist/apps/invoice-service/src/main.js",
+      "cwd": "${workspaceFolder}",
+      "runtimeArgs": [
+        "--inspect-brk=9224"
+      ],
+      "sourceMaps": true,
+      "outFiles": ["${workspaceFolder}/**/*.js"],
+      "resolveSourceMapLocations": [
+        "${workspaceFolder}/**",
+        "!**/node_modules/**"
+      ],
+      "stopOnEntry": true,
+      "env": {
+        "NODE_ENV": "development",
+        "PORT": "3004",
+        "COUCHBASE_CONNECTION_STRING": "couchbase://localhost",
+        "COUCHBASE_USERNAME": "Administrator",
+        "COUCHBASE_PASSWORD": "password",
+        "COUCHBASE_BUCKET_NAME": "default",
+        "COUCHBASE_SCOPE_NAME": "_default",
+        "AWS_REGION": "us-east-1",
+        "AWS_ACCESS_KEY_ID": "test",
+        "AWS_SECRET_ACCESS_KEY": "test",
+        "SQS_QUEUE_URL": "http://localhost:4566/000000000000/shopflow-events"
+      },
+      "console": "integratedTerminal",
+      "restart": true,
+      "protocol": "inspector",
+      "port": 9224,
+      "skipFiles": [
+        "<node_internals>/**"
+      ]
+    },
+    {
+      "name": "Debug Shipping Service",
+      "type": "node",
+      "request": "launch",
+      "program": "${workspaceFolder}/apps/shipping-service/dist/apps/shipping-service/src/main.js",
+      "cwd": "${workspaceFolder}",
+      "runtimeArgs": [
+        "--inspect-brk=9225"
+      ],
+      "sourceMaps": true,
+      "outFiles": ["${workspaceFolder}/**/*.js"],
+      "resolveSourceMapLocations": [
+        "${workspaceFolder}/**",
+        "!**/node_modules/**"
+      ],
+      "stopOnEntry": true,
+      "env": {
+        "NODE_ENV": "development",
+        "PORT": "3005",
+        "COUCHBASE_CONNECTION_STRING": "couchbase://localhost",
+        "COUCHBASE_USERNAME": "Administrator",
+        "COUCHBASE_PASSWORD": "password",
+        "COUCHBASE_BUCKET_NAME": "default",
+        "COUCHBASE_SCOPE_NAME": "_default",
+        "AWS_REGION": "us-east-1",
+        "AWS_ACCESS_KEY_ID": "test",
+        "AWS_SECRET_ACCESS_KEY": "test",
+        "SQS_QUEUE_URL": "http://localhost:4566/000000000000/shopflow-events",
+        "SHIPPING_API_KEY": "test_key",
+        "SHIPPING_BASE_URL": "https://api.shipping-partner.com"
+      },
+      "console": "integratedTerminal",
+      "restart": true,
+      "protocol": "inspector",
+      "port": 9225,
+      "skipFiles": [
+        "<node_internals>/**"
+      ]
+    },
+    {
+      "name": "Debug Frontend",
+      "type": "node",
+      "request": "launch",
+      "program": "${workspaceFolder}/apps/frontend/node_modules/.bin/vite",
+      "args": ["--port", "3000"],
+      "cwd": "${workspaceFolder}/apps/frontend",
+      "runtimeArgs": [
+        "--inspect-brk=9226"
+      ],
+      "sourceMaps": true,
+      "outFiles": ["${workspaceFolder}/**/*.js"],
+      "resolveSourceMapLocations": [
+        "${workspaceFolder}/**",
+        "!**/node_modules/**"
+      ],
+      "stopOnEntry": true,
+      "env": {
+        "NODE_ENV": "development"
+      },
+      "console": "integratedTerminal",
+      "restart": true,
+      "protocol": "inspector",
+      "port": 9226,
+      "skipFiles": [
+        "<node_internals>/**"
+      ]
+    },
+    {
+      "name": "Attach to Web Server",
+      "type": "node",
+      "request": "attach",
+      "port": 9221,
+      "address": "localhost",
+      "localRoot": "${workspaceFolder}/apps/web-server/dist/apps/web-server/src/",
+      "remoteRoot": "${workspaceFolder}",
+      "sourceMaps": true,
+      "outFiles": ["${workspaceFolder}/**/*.js"],
+      "skipFiles": [
+        "<node_internals>/**"
+      ]
+    },
+    {
+      "name": "Attach to Billing Service",
+      "type": "node",
+      "request": "attach",
+      "port": 9222,
+      "address": "localhost",
+      "localRoot": "${workspaceFolder}/apps/billing-service/dist/apps/billing-service/src/",
+      "remoteRoot": "${workspaceFolder}",
+      "sourceMaps": true,
+      "outFiles": ["${workspaceFolder}/**/*.js"],
+      "skipFiles": [
+        "<node_internals>/**"
+      ]
+    },
+    {
+      "name": "Attach to Email Service",
+      "type": "node",
+      "request": "attach",
+      "port": 9223,
+      "address": "localhost",
+      "localRoot": "${workspaceFolder}/apps/email-service/dist/apps/email-service/src/",
+      "remoteRoot": "${workspaceFolder}",
+      "sourceMaps": true,
+      "outFiles": ["${workspaceFolder}/**/*.js"],
+      "skipFiles": [
+        "<node_internals>/**"
+      ]
+    },
+    {
+      "name": "Attach to Invoice Service",
+      "type": "node",
+      "request": "attach",
+      "port": 9224,
+      "address": "localhost",
+      "localRoot": "${workspaceFolder}/apps/invoice-service/dist/apps/invoice-service/src/",
+      "remoteRoot": "${workspaceFolder}",
+      "sourceMaps": true,
+      "outFiles": ["${workspaceFolder}/**/*.js"],
+      "skipFiles": [
+        "<node_internals>/**"
+      ]
+    },
+    {
+      "name": "Attach to Shipping Service",
+      "type": "node",
+      "request": "attach",
+      "port": 9225,
+      "address": "localhost",
+      "localRoot": "${workspaceFolder}/apps/shipping-service/dist/apps/shipping-service/src/",
+      "remoteRoot": "${workspaceFolder}",
+      "sourceMaps": true,
+      "outFiles": ["${workspaceFolder}/**/*.js"],
+      "skipFiles": [
+        "<node_internals>/**"
+      ]
+    },
+    {
+      "name": "Debug All Tests",
+      "type": "node",
+      "request": "launch",
+      "program": "${workspaceFolder}/node_modules/.bin/jest",
+      "args": [
+        "--runInBand",
+        "--no-cache"
+      ],
+      "console": "integratedTerminal",
+      "internalConsoleOptions": "neverOpen",
+      "env": {
+        "NODE_ENV": "test"
+      }
+    }
+  ]
+}
+  
