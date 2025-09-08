@@ -1,0 +1,11 @@
+apps/billing-service/node_modules
+apps/billing-service/dist
+apps/email-service/node_modules
+apps/email-service/dist
+apps/invoice-service/node_modules
+apps/invoice-service/dist
+apps/shipping-service/node_modules
+apps/shipping-service/dist
+apps/web-server/node_modules
+apps/web-server/dist
+.env
