@@ -1,3 +1,4 @@
+node_modules
 apps/billing-service/node_modules
 apps/billing-service/dist
 apps/email-service/node_modules

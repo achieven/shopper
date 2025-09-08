@@ -1,11 +1,16 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
 import { SQS } from 'aws-sdk';
-import { EventType, SQS_CONFIG, AWS_CONFIG } from '@shopflow/shared';
+import { EventType, SQS_CONFIG, AWS_CONFIG, KAFKA_CONFIG } from '@shopflow/shared';
 import { EmailService } from './email.service';
+import { Kafka, Consumer, Producer, ConsumerConfig } from 'kafkajs';
 
 @Injectable()
 export class SqsConsumerService implements OnModuleInit {
   private readonly sqs: SQS;
+  private readonly kafka: Kafka;
+  private readonly consumer: Consumer;
+  private readonly producer: Producer;
+  private readonly consumerConfig: ConsumerConfig;
 
   constructor(
     private readonly emailService: EmailService,
@@ -18,10 +23,45 @@ export class SqsConsumerService implements OnModuleInit {
         secretAccessKey: AWS_CONFIG.secretAccessKey || 'test',
       },
     });
+
+    this.kafka = new Kafka({
+      brokers: [`${process.env.KAFKA_HOST || 'localhost'}:9092`]
+    })
+
+    this.consumerConfig = {
+      groupId: 'email-group',
+      retry: {
+        retries: 3,
+        restartOnFailure: async(err) => {
+          return Promise.resolve(false)
+        }
+      }
+    }
+    this.consumer = this.kafka.consumer(this.consumerConfig)
+    this.producer = this.kafka.producer({
+      idempotent: true,
+    })
   }
 
   async onModuleInit() {
-    await this.startPolling();
+    await this.consumer.connect()
+    await this.producer.connect()
+    await this.consumer.subscribe({ topic: KAFKA_CONFIG.topics.requestReceived, fromBeginning: true })
+
+    let counter = 0
+    await this.consumer.run({
+      eachMessage: async ({ topic, partition, message }) => {
+        console.log('email service')
+        if (counter === this.consumerConfig.retry.retries) {
+          await this.producer.send({
+            topic: KAFKA_CONFIG.topics.deadLetter,
+            messages: [
+              { value: message.value, key: JSON.parse(message.value.toString()).requestId },
+            ],
+          })
+        }
+      }
+    })
   }
 
   private async startPolling() {

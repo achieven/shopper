@@ -1,8 +1,8 @@
 import { Module, OnModuleInit } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
-import { SqsConsumerService } from './sqs-consumer.service';
+import { SqsConsumerService } from './services/sqs-consumer.service';
 import { initializeOttoman } from '@shopflow/shared';
-import { InvoiceModule } from './invoice/invoice.module';
+import { InvoiceModule } from './services/invoice/invoice.module';
 
 @Module({
   imports: [
