@@ -14,8 +14,8 @@ export class SqsConsumerService implements OnModuleInit {
       region: AWS_CONFIG.region,
       endpoint: AWS_CONFIG.endpoint,
       credentials: {
-        accessKeyId: AWS_CONFIG.accessKeyId || 'test',
-        secretAccessKey: AWS_CONFIG.secretAccessKey || 'test',
+        accessKeyId: AWS_CONFIG.accessKeyId,
+        secretAccessKey: AWS_CONFIG.secretAccessKey,
       },
     });
   }
