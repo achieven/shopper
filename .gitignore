@@ -8,4 +8,4 @@ apps/shipping-service/node_modules
 apps/shipping-service/dist
 apps/web-server/node_modules
 apps/web-server/dist
-.env
+.env*
